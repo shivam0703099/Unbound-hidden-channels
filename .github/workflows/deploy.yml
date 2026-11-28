@@ -1,0 +1,106 @@
+name: Build & Deploy Unbound Plugin
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Scaffold official Unbound workspace & overlay plugin
+        run: |
+          set -e
+          REPO_ROOT="$PWD"
+          mkdir -p /tmp/ubd_work
+          cd /tmp/ubd_work
+
+          # Scaffold an official repository workspace using the live @unbound-app/cli
+          printf "eternal\n263689920210534400\n\n\n\n" | bunx @unbound-app/cli create --kind plugin --name show-hidden-channels --shape repository || true
+
+          MANIFEST_FILE=$(find /tmp/ubd_work -maxdepth 4 -name 'manifest.json' | head -n 1)
+          if [ -z "$MANIFEST_FILE" ]; then
+            echo "::error::Failed to scaffold Unbound workspace. CLI help output:"
+            bunx @unbound-app/cli --help
+            bunx @unbound-app/cli create --help
+            exit 1
+          fi
+
+          PLUGIN_DIR=$(dirname "$MANIFEST_FILE")
+          WORKSPACE_DIR=$(dirname "$(dirname "$PLUGIN_DIR")")
+          if [ ! -f "$WORKSPACE_DIR/package.json" ]; then
+            WORKSPACE_DIR=$(dirname "$PLUGIN_DIR")
+          fi
+
+          echo "Workspace dir: $WORKSPACE_DIR"
+          echo "Plugin dir: $PLUGIN_DIR"
+          echo "=== Scaffolded plugin package.json ==="
+          cat "$PLUGIN_DIR/package.json" || true
+
+          # Replace template source files with our converted plugin
+          rm -rf "$PLUGIN_DIR/src" "$PLUGIN_DIR/i18n" "$PLUGIN_DIR/tests"
+          cp -r "$REPO_ROOT/src" "$PLUGIN_DIR/src"
+          cp -r "$REPO_ROOT/i18n" "$PLUGIN_DIR/i18n"
+          cp "$REPO_ROOT/manifest.json" "$PLUGIN_DIR/manifest.json"
+          cp "$REPO_ROOT/settings.ts" "$PLUGIN_DIR/settings.ts"
+          cp "$REPO_ROOT/ADDON.md" "$PLUGIN_DIR/ADDON.md"
+
+          echo "WORKSPACE_DIR=$WORKSPACE_DIR" >> "$GITHUB_ENV"
+          echo "PLUGIN_DIR=$PLUGIN_DIR" >> "$GITHUB_ENV"
+
+      - name: Install dependencies & build Unbound plugin
+        run: |
+          set -e
+          cd "$WORKSPACE_DIR"
+          bun install
+          bun run build
+
+      - name: Prepare Pages artifact
+        run: |
+          set -e
+          mkdir -p _site
+          BUILT_INDEX=$(find "$WORKSPACE_DIR" -maxdepth 5 -name 'index.js' ! -path '*/node_modules/*' ! -path '*/src/*' | head -n 1)
+          if [ -z "$BUILT_INDEX" ]; then
+            echo "::error::No built index.js found under $WORKSPACE_DIR"
+            find "$WORKSPACE_DIR" -maxdepth 4 ! -path '*/node_modules/*'
+            exit 1
+          fi
+          OUT_DIR=$(dirname "$BUILT_INDEX")
+          echo "Found built plugin in: $OUT_DIR"
+          cp -r "$OUT_DIR"/. _site/
+          if [ ! -f _site/manifest.json ]; then
+            cp "$PLUGIN_DIR/manifest.json" _site/manifest.json
+          fi
+          ls -la _site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
