@@ -1,0 +1,14 @@
+{
+  "id": "show-hidden-channels",
+  "name": "ShowHiddenChannels",
+  "version": "2.0.2",
+  "description": "Displays all hidden channels which can't be accessed, this won't allow you to read them.",
+  "type": "plugin",
+  "main": "index.js",
+  "authors": [
+    {
+      "name": "eternal",
+      "id": "263689920210534400"
+    }
+  ]
+}
