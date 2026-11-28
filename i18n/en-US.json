@@ -5,6 +5,7 @@
   "HIDDEN_CHANNEL_NO_MESSAGES": "No messages have been sent in this channel yet.",
   "HIDDEN_CHANNEL_TOPIC": "Topic: {topic}",
   "HIDDEN_CHANNEL_DATE_ERROR": "(Failed to get date)",
+  "SHC_DIAGNOSTIC": "SHC: {status} ({hidden} hidden / {total} total)",
   "SETTING_SHOW_LOCK_ICON_TITLE": "Show Lock Icon",
   "SETTING_SHOW_LOCK_ICON_SUBTITLE": "Display a lock badge next to hidden channels in the channel list and header.",
   "SETTING_HIDE_UNREADS_TITLE": "Hide Unread Indicators",
