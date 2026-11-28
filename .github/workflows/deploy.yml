@@ -28,32 +28,34 @@ jobs:
         run: |
           set -e
           REPO_ROOT="$PWD"
+          WORKSPACE_DIR="/tmp/ubd_work/workspace"
           mkdir -p /tmp/ubd_work
-          cd /tmp/ubd_work
 
-          # Scaffold an official repository workspace using the live @unbound-app/cli
-          printf "eternal\n263689920210534400\n\n\n\n" | bunx @unbound-app/cli create --kind plugin --name show-hidden-channels --shape repository || true
+          bunx @unbound-app/cli create \
+            --kind plugin \
+            --shape repository \
+            --name show-hidden-channels \
+            --display-name "Show Hidden Channels" \
+            --description "Displays all hidden channels which can't be accessed, this won't allow you to read them." \
+            --author-name "eternal" \
+            --author-id "263689920210534400" \
+            --id "eternal.show-hidden-channels" \
+            --dir "$WORKSPACE_DIR" \
+            --git-init \
+            --install
 
-          MANIFEST_FILE=$(find /tmp/ubd_work -maxdepth 4 -name 'manifest.json' | head -n 1)
+          MANIFEST_FILE=$(find "$WORKSPACE_DIR" -maxdepth 4 -name 'manifest.json' ! -path '*/node_modules/*' | head -n 1)
           if [ -z "$MANIFEST_FILE" ]; then
-            echo "::error::Failed to scaffold Unbound workspace. CLI help output:"
-            bunx @unbound-app/cli --help
-            bunx @unbound-app/cli create --help
+            echo "::error::manifest.json not found in scaffolded workspace"
+            find "$WORKSPACE_DIR" -maxdepth 3 ! -path '*/node_modules/*'
             exit 1
           fi
 
           PLUGIN_DIR=$(dirname "$MANIFEST_FILE")
-          WORKSPACE_DIR=$(dirname "$(dirname "$PLUGIN_DIR")")
-          if [ ! -f "$WORKSPACE_DIR/package.json" ]; then
-            WORKSPACE_DIR=$(dirname "$PLUGIN_DIR")
-          fi
-
           echo "Workspace dir: $WORKSPACE_DIR"
           echo "Plugin dir: $PLUGIN_DIR"
-          echo "=== Scaffolded plugin package.json ==="
-          cat "$PLUGIN_DIR/package.json" || true
 
-          # Replace template source files with our converted plugin
+          # Overlay our converted plugin files onto the scaffolded template
           rm -rf "$PLUGIN_DIR/src" "$PLUGIN_DIR/i18n" "$PLUGIN_DIR/tests"
           cp -r "$REPO_ROOT/src" "$PLUGIN_DIR/src"
           cp -r "$REPO_ROOT/i18n" "$PLUGIN_DIR/i18n"
@@ -64,11 +66,10 @@ jobs:
           echo "WORKSPACE_DIR=$WORKSPACE_DIR" >> "$GITHUB_ENV"
           echo "PLUGIN_DIR=$PLUGIN_DIR" >> "$GITHUB_ENV"
 
-      - name: Install dependencies & build Unbound plugin
+      - name: Build Unbound plugin
         run: |
           set -e
           cd "$WORKSPACE_DIR"
-          bun install
           bun run build
 
       - name: Prepare Pages artifact
