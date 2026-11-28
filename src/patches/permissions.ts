@@ -1,17 +1,23 @@
 import { patcher } from '@unbound-app/api';
 import {
   captureOriginalCan,
-  getViewChannelPermission,
   isHiddenChannel,
+  isViewChannelPermission,
 } from '~/lib/hidden';
 import { ChannelRecordModule, PermissionsStore } from '~/lib/modules';
 
 /**
  * Exposes hidden channels in the guild channel list by overriding `VIEW_CHANNEL`
- * permission checks and attaching a scoped `isHidden()` helper on `ChannelRecordBase`.
- * Unbound's Addon Scope automatically restores both when the plugin stops.
+ * checks on `PermissionStore.can` and `PermissionStore.canBasicChannel`, and
+ * attaching a scoped `isHidden()` helper on `ChannelRecordBase`.
+ * Unbound's Addon Scope automatically restores everything when the plugin stops.
  */
 export function startPermissionsFeature(): void {
+  if (!PermissionsStore) {
+    logger.warn('PermissionStore was not found; hidden channels cannot be revealed.');
+    return;
+  }
+
   captureOriginalCan();
 
   if (ChannelRecordModule?.ChannelRecordBase?.prototype) {
@@ -24,11 +30,23 @@ export function startPermissionsFeature(): void {
     );
   }
 
-  if (PermissionsStore?.can) {
-    patcher.after(PermissionsStore, 'can', ({ args }) => {
-      if (args[0] === getViewChannelPermission()) {
+  if (typeof PermissionsStore.can === 'function') {
+    patcher.after(PermissionsStore, 'can', ({ args, result }) => {
+      if (isViewChannelPermission(args[0]) && args[1]) {
         return true;
       }
+      return result;
     });
   }
+
+  if (typeof PermissionsStore.canBasicChannel === 'function') {
+    patcher.after(PermissionsStore, 'canBasicChannel', ({ args, result }) => {
+      if (isViewChannelPermission(args[0]) && args[1]) {
+        return true;
+      }
+      return result;
+    });
+  }
+
+  logger.log('PermissionStore patches active.');
 }
