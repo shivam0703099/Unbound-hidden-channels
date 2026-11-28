@@ -1,7 +1,9 @@
 import { i18n } from '@unbound-app/api';
-import { ConstantsModule, PermissionsStore } from '~/lib/modules';
+import { PermissionFlags, PermissionsStore } from '~/lib/modules';
 
 const DISCORD_EPOCH = 1420070400000n;
+const VIEW_CHANNEL_BIGINT = 1024n;
+const VIEW_CHANNEL_NUMBER = 1024;
 
 /**
  * DM (1) and Group DM (3) channel types are never hidden guild channels.
@@ -11,7 +13,7 @@ const DM_CHANNEL_TYPES = new Set([1, 3]);
 let originalCan: ((permission: unknown, channel: unknown) => boolean) | null = null;
 
 /**
- * Captures the unpatched `PermissionsStore.can` reference before patching.
+ * Captures the unpatched `PermissionStore.can` reference before patching.
  */
 export function captureOriginalCan(): void {
   if (!PermissionsStore?.can) return;
@@ -22,7 +24,18 @@ export function captureOriginalCan(): void {
  * Resolves Discord's `VIEW_CHANNEL` permission flag (supports both BigInt and Number).
  */
 export function getViewChannelPermission(): bigint | number {
-  return ConstantsModule?.Permissions?.VIEW_CHANNEL ?? 1024n;
+  return PermissionFlags?.VIEW_CHANNEL ?? VIEW_CHANNEL_BIGINT;
+}
+
+/**
+ * Matches `VIEW_CHANNEL` whether Discord passes BigInt (1024n) or Number (1024).
+ */
+export function isViewChannelPermission(permission: unknown): boolean {
+  const flag = getViewChannelPermission();
+  if (permission === flag) return true;
+  if (typeof permission === 'bigint') return permission === VIEW_CHANNEL_BIGINT;
+  if (typeof permission === 'number') return permission === VIEW_CHANNEL_NUMBER;
+  return false;
 }
 
 /**
@@ -31,6 +44,10 @@ export function getViewChannelPermission(): bigint | number {
 export function isHiddenChannel(channel: any): boolean {
   if (!channel || DM_CHANNEL_TYPES.has(channel.type)) {
     return false;
+  }
+
+  if (channel.name === '___hidden___') {
+    return true;
   }
 
   const canFn = originalCan ?? PermissionsStore?.can;
