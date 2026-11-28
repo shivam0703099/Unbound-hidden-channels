@@ -1,17 +1,40 @@
 import { assets, flux, metro } from '@unbound-app/api';
 
 /**
- * Lazy Metro & Flux lookups for Discord internals.
- * Every lookup resolves on first access so Discord's startup is unaffected.
+ * Eager Flux store lookups for stores we patch directly (avoiding lazy Metro proxies).
  */
-export const PermissionsStore: any = metro.findByProps('getChannelPermissions', 'can');
-export const ChannelStore: any = flux.getStore('ChannelStore') ?? metro.findByProps('getChannel', 'getDMFromUserId');
-export const ReadStateStore: any = metro.findByProps('hasUnread', 'getMentionCount');
-export const ChannelRecordModule: any = metro.findByProps('ChannelRecordBase');
-export const MessageFetcher: any = metro.findByProps('fetchMessages', 'sendMessage');
-export const ChannelMessagesPayloads: any = metro.findByProps('getOrCreate', 'forEach');
-export const ConstantsModule: any = metro.findByProps('Permissions', 'ChannelTypes');
-export const ThemeStore: any = metro.findByProps('theme', 'keyboardModeEnabled');
+export const PermissionsStore: any =
+  flux.getStore('PermissionStore') ??
+  metro.findByProps('can', 'canBasicChannel', { lazy: false }) ??
+  metro.findByProps('getChannelPermissions', 'can', { lazy: false });
+
+export const ChannelStore: any =
+  flux.getStore('ChannelStore') ??
+  metro.findByProps('getChannel', 'getDMFromUserId', { lazy: false });
+
+export const ReadStateStore: any =
+  flux.getStore('ReadStateStore') ??
+  metro.findByProps('hasUnread', 'getMentionCount', { lazy: false });
+
+export const ChannelRecordModule: any = metro.findByProps('ChannelRecordBase', {
+  lazy: false,
+});
+
+export const MessageFetcher: any = metro.findByProps('fetchMessages', 'sendMessage', {
+  lazy: false,
+});
+
+export const ChannelMessagesPayloads: any = metro.findByProps('getOrCreate', 'forEach', {
+  lazy: false,
+});
+
+export const PermissionFlags: any =
+  metro.findByProps('VIEW_CHANNEL', 'SEND_MESSAGES', { lazy: false }) ??
+  metro.findByProps('Permissions', { lazy: false })?.Permissions;
+
+export const ThemeStore: any =
+  flux.getStore('ThemeStore') ?? metro.findByProps('theme', 'keyboardModeEnabled');
+
 export const SvgModule: any = metro.findByProps('Svg', 'Path', 'G');
 
 /**
