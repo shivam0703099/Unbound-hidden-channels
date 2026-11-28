@@ -1,0 +1,62 @@
+name: Build & Deploy Unbound Plugin
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build Unbound plugin
+        run: bunx @unbound-app/cli build
+
+      - name: Prepare Pages artifact
+        run: |
+          mkdir -p _site
+          MANIFEST_PATH=$(find . -maxdepth 4 \( -path './dist/manifest.json' -o -path './build/manifest.json' -o -path '*/dist/manifest.json' -o -path '*/build/manifest.json' \) ! -path './node_modules/*' ! -path './_site/*' | head -n 1)
+          if [ -n "$MANIFEST_PATH" ]; then
+            OUT_DIR=$(dirname "$MANIFEST_PATH")
+            echo "Found built manifest in: $OUT_DIR"
+            cp -r "$OUT_DIR"/. _site/
+          else
+            echo "::error::No built manifest.json found in dist/ or build/."
+            ls -la
+            exit 1
+          fi
+          ls -la _site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
