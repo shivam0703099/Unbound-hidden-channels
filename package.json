@@ -1,0 +1,22 @@
+{
+  "name": "show-hidden-channels",
+  "version": "2.0.3",
+  "private": true,
+  "type": "module",
+  "description": "Displays all hidden channels which can't be accessed, this won't allow you to read them.",
+  "scripts": {
+    "build": "bunx @unbound-app/cli build",
+    "dev": "bunx @unbound-app/cli dev",
+    "check": "bunx @unbound-app/cli check --types",
+    "push": "bunx @unbound-app/cli debug push eternal.show-hidden-channels",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/react": "latest",
+    "@unbound-app/api": "^3.12.1",
+    "@unbound-app/cli": "latest",
+    "react-native": "latest",
+    "typescript": "^5.7.0"
+  }
+}
